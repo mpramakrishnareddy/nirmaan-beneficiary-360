@@ -1,4 +1,4 @@
-# Nirmaan Beneficiary 360 — Final Hackathon MVP
+# Nirmaan Beneficiary 360 — Hackathon MVP
 
 Beneficiary 360 is a project-aware beneficiary lifecycle application for Nirmaan. It maintains one central identity for each person while allowing each project to manage its own roster, interventions, enrolments, progress updates and outcomes. Central administrators can view the consolidated beneficiary journey across projects; project users work within the projects assigned to them.
 
