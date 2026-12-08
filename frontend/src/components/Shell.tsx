@@ -61,8 +61,7 @@ export default function Shell({ children, title, subtitle }: ShellProps) {
         </nav>
         <div className="sidefoot">
           Nirmaan Beneficiary 360<br />
-          Hackathon MVP · Demo environment<br /><br />
-          All records are synthetic demo data.
+          Hackathon MVP <br />
         </div>
       </aside>
       <main className="main">
