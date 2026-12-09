@@ -1,4 +1,4 @@
-# Nirmaan Beneficiary 360 — Hackathon MVP
+# Nirmaan Beneficiary 360 — Final Hackathon MVP
 
 Beneficiary 360 is a project-aware beneficiary lifecycle application for Nirmaan. It maintains one central identity for each person while allowing each project to manage its own roster, interventions, enrolments, progress updates and outcomes. Central administrators can view the consolidated beneficiary journey across projects; project users work within the projects assigned to them.
 
@@ -160,22 +160,43 @@ The application is structured as a modular monolith: modules are separated by do
 
 **Authorization caveat:** this is a hackathon-grade access model. Before real deployment, enforce the intended permission matrix consistently on every endpoint and action, and perform a security review. The current code's exact guard coverage is not equivalent to a production policy engine.
 
-## 7. Local setup with Docker Compose
+## 7. GitHub upload and local setup with Docker Compose
 
-### Prerequisites
+### 7.1 What needs to be installed locally
 
-- Docker Desktop installed and running.
-- Docker Compose v2 available (`docker compose version`).
+Only **Docker Desktop** with Docker Compose v2 is required to run the MVP. You do not need to install Node.js, npm, Nest CLI, Next.js, Prisma or PostgreSQL on your Windows machine. The Dockerfiles install application dependencies, generate Prisma Client and build both applications inside Docker images.
 
-### Start the application
+For browser-based GitHub upload, a GitHub account is sufficient:
 
-From the repository root (the directory containing `docker-compose.yml`):
+1. Create a private repository named `nirmaan-beneficiary-360` at <https://github.com/new>.
+2. Do not initialize a second README if you are uploading this complete project.
+3. Extract the project ZIP locally.
+4. In the new repository, choose **Add file → Upload files** and upload the extracted project contents (not the ZIP itself).
+5. Commit with a message such as `Initial Nirmaan Beneficiary 360 MVP`.
+6. Ensure `.env` is not uploaded. Commit `.env.example` only.
+
+For large uploads, GitHub Desktop or Git is an alternative; neither Node.js nor npm is required for uploading.
+
+### 7.2 First-time setup
+
+1. Install and start Docker Desktop.
+2. Open PowerShell in the repository root (the folder containing `docker-compose.yml`).
+3. Create your local environment file:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+4. For a local demo, the defaults in `.env` work. Before sharing the environment with others, change `JWT_SECRET` and `POSTGRES_PASSWORD` to strong values. Keep `.env` private.
+5. Build and start all services:
 
 ```powershell
 docker compose up --build -d
 ```
 
-Check service status and logs:
+The first run downloads the PostgreSQL and Node base images, installs npm dependencies inside the frontend/backend images, builds the frontend/backend, waits for PostgreSQL, applies the Prisma schema, seeds demo data and starts the API.
+
+### 7.3 Check status and logs
 
 ```powershell
 docker compose ps
@@ -185,12 +206,13 @@ docker compose logs -f frontend
 
 Open:
 
-- Frontend: <http://localhost:3000>
-- API base: <http://localhost:4000/api/v1>
+- Frontend: <http://localhost:3001>
+- API base: <http://localhost:4001/api/v1>
+- PostgreSQL host port (optional pgAdmin connection): `5433`
 
-The backend startup command in this MVP runs Prisma `db push`, seeds demo data and starts the API. For an existing database, review the Prisma warning/output and take a backup before schema changes. Do **not** use `--accept-data-loss` as a routine fix and do not run `docker compose down -v` unless you intentionally want to delete the local PostgreSQL volume and all its data.
+### 7.4 Seeded demo accounts and scenario
 
-### Seeded demo accounts
+The backend runs `prisma db seed` on startup. The seed script uses stable IDs and upserts so repeated starts reuse the demo records instead of creating another copy. It creates synthetic users, three interventions, a demo project, project memberships, project user assignments, beneficiaries, prior enrolments and eligibility rules. It also seeds a pending Impact Hiring recommendation for Ananya Rao so the human-review step can be demonstrated.
 
 | Role | Email | Password |
 |---|---|---|
@@ -198,7 +220,37 @@ The backend startup command in this MVP runs Prisma `db push`, seeds demo data a
 | Program Manager | `manager@nirmaan.local` | `ChangeMe123!` |
 | Field Officer | `field@nirmaan.local` | `ChangeMe123!` |
 
-These credentials are for local demonstration only. Change/remove them before any shared or deployed environment.
+Demo project: `COMMUNITY_PATHWAYS` (Community Pathways Project).
+
+Demo beneficiary: Ananya Rao (`NIR-DEMO-1001`), with School Adoption and Skill Development completed and a pending Impact Hiring eligibility recommendation. A human must approve the recommendation and explicitly enrol her; the seed does not create a hiring enrolment automatically.
+
+All seed records are synthetic. Never replace them with real beneficiary data in a public repository.
+
+### 7.5 Database persistence and reset
+
+PostgreSQL data is stored in the dedicated Docker volume `nirmaan_beneficiary360_demo_data`. It is intentionally separate from the earlier local MVP volume so this GitHub-ready setup does not overwrite that database.
+
+- `docker compose down` stops containers but keeps the database volume.
+- `docker compose up -d` starts the existing environment and reruns the idempotent seed script.
+- **Destructive reset only:** `docker compose down -v` deletes the database volume and all local data. Use it only when you intentionally want a completely fresh demo database.
+
+The backend container runs `prisma db push --skip-generate` without `--accept-data-loss`, then `prisma db seed`. On a fresh dedicated volume, this creates the schema. If a future schema change would require dropping or rewriting existing data, startup should fail rather than silently accept data loss. Back up and review migrations before upgrading a database that contains data you need to preserve.
+
+### 7.6 Useful commands
+
+```powershell
+# Rebuild after source changes
+docker compose up --build -d
+
+# Follow all logs
+docker compose logs -f
+
+# Stop containers, preserve database
+docker compose down
+
+# Show container status
+docker compose ps
+```
 
 ## 8. API reference (MVP routes)
 
@@ -263,8 +315,8 @@ Supported operators: `eq`, `gte`, `lte`, `in`, `contains`.
 3. Assign the Program Manager and Field Officer to the project.
 4. Open Beneficiaries and inspect the synthetic beneficiary `NIR-DEMO-1001` (Ananya Rao) if present in the seed data.
 5. Open Beneficiary 360 and inspect project membership and prior intervention history.
-6. Run eligibility evaluation for Impact Hiring in the relevant project.
-7. Open Eligibility, inspect matched/missing criteria, approve the pending recommendation and then explicitly enrol.
+6. Open Eligibility and inspect Ananya’s seeded pending Impact Hiring recommendation (or run a fresh evaluation for another beneficiary).
+7. Review matched/missing criteria, approve the recommendation and then explicitly enrol.
 8. Update the Impact Hiring enrolment with employment status/outcome data and save.
 9. Open Impact Insights, select the project and review the derived metrics and charts.
 
@@ -292,3 +344,74 @@ The seeded data is synthetic and intended for local demonstration only. The elig
 - `docs/functional-flow.md` — readable end-to-end functional flow.
 - `diagrams/nirmaan-beneficiary-360-final-functional-flow.drawio` — editable diagrams.net (draw.io) functional flow.
 - `docs-architecture.md` — initial architecture notes; this README describes the current project-aware MVP scope.
+
+## External data integrations
+
+The **External data sources** menu is available to Central Admin users. It allows the administrator to register multiple external REST API sources, configure authentication and field mapping, run an immediate pull, set a recurring refresh interval, pause/resume scheduled pulls, inspect sync history, and soft-remove a connection.
+
+### How the data pull works
+
+1. Central Admin creates a connection with a trusted HTTPS `GET` endpoint.
+2. The administrator selects authentication (none, bearer token, API key header, or basic authentication), configures optional query parameters and the response array path, and maps source fields to the central Beneficiary fields.
+3. **Pull data now** starts an immediate sync. The backend reads the response array and imports each record into the central beneficiary registry.
+4. External records are linked through `ExternalBeneficiaryRef` using `(sourceId, sourceRecordId)`. Repeated pulls update the same beneficiary rather than creating another copy.
+5. When a new source record has an exact email/phone match to one unambiguous central beneficiary, the source reference is linked to that existing beneficiary. Ambiguous matches are not automatically merged.
+6. The backend checks due connections every minute. When due, it pulls records and adds the last successful sync timestamp as the configured `sinceParam` query parameter. Set this parameter to blank when the upstream API does not support incremental filtering.
+7. Pause disables scheduled pulls. Remove soft-deletes the connection and stops future pulls. Previously imported beneficiary records and sync history are retained.
+
+### External API configuration
+
+- HTTPS `GET` APIs are supported in this MVP.
+- Response must be JSON. `dataPath` must resolve to an array; use `data.records` for `{ "data": { "records": [...] } }`, or leave it blank when the response itself is an array.
+- Field mapping is a JSON object from Nirmaan field names to source JSON paths. Required mappings: `externalId`, `firstName`, `lastName`. Supported optional mappings: `dateOfBirth`, `gender`, `phone`, `email`, `location`, `educationLevel`, `consentRecorded`, `guardianConsent`, `identityStatus`, `sourceUpdatedAt`.
+- Default mapping example:
+
+```json
+{
+  "externalId": "id",
+  "firstName": "first_name",
+  "lastName": "last_name",
+  "dateOfBirth": "date_of_birth",
+  "gender": "gender",
+  "phone": "phone",
+  "email": "email",
+  "location": "location",
+  "educationLevel": "education_level",
+  "consentRecorded": "consent",
+  "guardianConsent": "guardian_consent",
+  "identityStatus": "identity_status",
+  "sourceUpdatedAt": "updated_at"
+}
+```
+
+- Supported refresh intervals are 15 minutes to 30 days. The first pull imports the records returned by the endpoint; subsequent pulls send the last successful sync time in `sinceParam`.
+- Credentials are encrypted at rest using AES-256-GCM. They are not returned by the API. Custom headers and query parameters must not contain credentials; use the dedicated authentication controls.
+- The raw external payload is not stored. A normalized mapped snapshot is retained with the source-reference record for troubleshooting and traceability.
+
+### Configure the encryption key
+
+Set `INTEGRATION_ENCRYPTION_KEY` in `.env` before creating authenticated connections. Generate a strong unique value, for example:
+
+```bash
+openssl rand -hex 32
+```
+
+Keep this value private and persistent. If it is lost or changed, saved API credentials cannot be decrypted and the connections must be reconfigured. Never commit `.env` to GitHub.
+
+### Integration API endpoints
+
+All endpoints require a valid bearer token and the `CENTRAL_ADMIN` role.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/v1/integrations` | List connections (credentials excluded) |
+| POST | `/api/v1/integrations` | Add a connection |
+| PATCH | `/api/v1/integrations/:id` | Update configuration |
+| PATCH | `/api/v1/integrations/:id/status` | Pause or resume scheduled pulls |
+| POST | `/api/v1/integrations/:id/sync` | Trigger a manual pull |
+| GET | `/api/v1/integrations/:id/runs` | View sync history |
+| DELETE | `/api/v1/integrations/:id` | Soft-remove a connection |
+
+### MVP boundaries and production considerations
+
+This first adapter supports JSON `GET` endpoints with one response array per request. Cursor/page pagination, OAuth2 client credentials, webhooks, per-source project assignment, field-level conflict policies, and automated duplicate-resolution review are not included yet. Exact email/phone matching is deliberately conservative; ambiguous records are not auto-merged. Before production use, add an outbound host allowlist, distributed scheduler/locking for multiple backend replicas, retry/backoff and dead-letter handling, pagination adapters, upstream contract tests, and a formal consent/data-retention policy.
