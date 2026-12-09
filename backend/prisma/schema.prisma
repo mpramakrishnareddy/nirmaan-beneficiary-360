@@ -28,6 +28,20 @@ enum RecommendationStatus {
   INCOMPLETE
 }
 
+enum IntegrationAuthType {
+  NONE
+  BEARER
+  API_KEY
+  BASIC
+}
+
+enum IntegrationSyncStatus {
+  RUNNING
+  SUCCESS
+  PARTIAL
+  FAILED
+}
+
 enum EventType {
   BENEFICIARY_CREATED
   ENROLLED
@@ -143,6 +157,7 @@ model Beneficiary {
   documents        Document[]
   events           JourneyEvent[]
   recommendations EligibilityResult[]
+  externalRefs     ExternalBeneficiaryRef[]
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
 
@@ -245,4 +260,68 @@ model AuditLog {
   details    Json?
   createdAt  DateTime @default(now())
   user       User?    @relation(fields: [userId], references: [id])
+}
+
+
+model ExternalDataSource {
+  id                    String                  @id @default(uuid()) @db.Uuid
+  name                  String
+  description           String                  @default("")
+  endpointUrl           String
+  method                String                  @default("GET")
+  authType              IntegrationAuthType     @default(NONE)
+  authSecretEncrypted   String?
+  authUsername          String?
+  authHeaderName        String?
+  authPrefix            String?
+  requestHeaders        Json?
+  queryParams           Json?
+  dataPath              String                  @default("")
+  fieldMapping          Json
+  syncIntervalMinutes   Int                     @default(1440)
+  sinceParam            String                  @default("updated_since")
+  lastSyncAt            DateTime?
+  nextSyncAt            DateTime?
+  isActive              Boolean                 @default(true)
+  isDeleted             Boolean                 @default(false)
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  syncRuns              IntegrationSyncRun[]
+  beneficiaryRefs       ExternalBeneficiaryRef[]
+
+  @@index([isActive, isDeleted, nextSyncAt])
+}
+
+model IntegrationSyncRun {
+  id              String                @id @default(uuid()) @db.Uuid
+  sourceId        String                @db.Uuid
+  status          IntegrationSyncStatus @default(RUNNING)
+  startedAt       DateTime              @default(now())
+  completedAt     DateTime?
+  recordsFetched  Int                   @default(0)
+  recordsCreated  Int                   @default(0)
+  recordsUpdated  Int                   @default(0)
+  recordsSkipped  Int                   @default(0)
+  errorMessage    String?
+  triggeredBy     String                @default("SCHEDULED")
+  source          ExternalDataSource    @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([sourceId, startedAt])
+}
+
+model ExternalBeneficiaryRef {
+  id              String             @id @default(uuid()) @db.Uuid
+  sourceId        String             @db.Uuid
+  sourceRecordId  String
+  beneficiaryId   String             @db.Uuid
+  sourceUpdatedAt DateTime?
+  rawPayload      Json
+  lastSeenAt      DateTime           @default(now())
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  source          ExternalDataSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  beneficiary     Beneficiary        @relation(fields: [beneficiaryId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceId, sourceRecordId])
+  @@index([beneficiaryId])
 }

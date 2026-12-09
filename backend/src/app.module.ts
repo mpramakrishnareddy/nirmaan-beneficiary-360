@@ -8,5 +8,7 @@ import { EnrollmentsController } from './modules/enrollments/enrollments.control
 import { EligibilityController } from './modules/eligibility/eligibility.controller';
 import { AnalyticsController } from './modules/analytics/analytics.controller';
 import { ProjectsController } from './modules/projects/projects.controller';
-@Module({ imports:[JwtModule.register({secret:process.env.JWT_SECRET||'local-development-secret-change-before-deploy',signOptions:{expiresIn:'8h'}})], controllers:[AuthController,BeneficiariesController, ProgramsController, ProjectsController, EnrollmentsController, EligibilityController, AnalyticsController], providers:[PrismaService,JwtAuthGuard,RolesGuard] })
+import { IntegrationsController } from './modules/integrations/integrations.controller';
+import { IntegrationsService } from './modules/integrations/integrations.service';
+@Module({ imports:[JwtModule.register({secret:process.env.JWT_SECRET||'local-development-secret-change-before-deploy',signOptions:{expiresIn:'8h'}})], controllers:[AuthController,BeneficiariesController, ProgramsController, ProjectsController, EnrollmentsController, EligibilityController, AnalyticsController, IntegrationsController], providers:[PrismaService,JwtAuthGuard,RolesGuard,IntegrationsService] })
 export class AppModule {}

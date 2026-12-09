@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   LayoutDashboard,
   Users,
@@ -11,6 +11,7 @@ import {
   Settings,
   FolderKanban,
   BarChart3,
+  Database,
 } from 'lucide-react';
 
 type ShellProps = {
@@ -22,9 +23,11 @@ type ShellProps = {
 export default function Shell({ children, title, subtitle }: ShellProps) {
   const path = usePathname();
   const router = useRouter();
+  const [isCentralAdmin, setIsCentralAdmin] = useState(false);
 
   useEffect(() => {
     if (!localStorage.getItem('nirmaan_token')) router.replace('/login');
+    try { setIsCentralAdmin(JSON.parse(localStorage.getItem('nirmaan_user') || '{}').role === 'CENTRAL_ADMIN'); } catch { setIsCentralAdmin(false); }
   }, [router]);
 
   const links = [
@@ -58,10 +61,14 @@ export default function Shell({ children, title, subtitle }: ShellProps) {
           <Link className={path.startsWith('/insights') ? 'active' : ''} href="/insights">
             <BarChart3 size={16} />Impact insights
           </Link>
+          {isCentralAdmin && <Link className={path.startsWith('/integrations') ? 'active' : ''} href="/integrations">
+            <Database size={16} />External data sources
+          </Link>}
         </nav>
         <div className="sidefoot">
           Nirmaan Beneficiary 360<br />
-          Hackathon MVP <br />
+          Hackathon MVP · Demo environment<br /><br />
+          All records are synthetic demo data.
         </div>
       </aside>
       <main className="main">
